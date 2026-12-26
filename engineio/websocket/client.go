@@ -1,32 +1,39 @@
 package websocket
 
 import (
+	"context"
 	"io"
 	"net/http"
+
+	"github.com/coder/websocket"
 
 	"github.com/taigrr/socketio/engineio/message"
 	"github.com/taigrr/socketio/engineio/parser"
 	"github.com/taigrr/socketio/engineio/transport"
-
-	"github.com/gorilla/websocket"
 )
 
 type client struct {
-	conn *websocket.Conn
-	resp *http.Response
+	conn   *websocket.Conn
+	reader *messageReader
+	resp   *http.Response
+	ctx    context.Context
 }
 
 func NewClient(r *http.Request) (transport.Client, error) {
-	dialer := websocket.DefaultDialer
-
-	conn, resp, err := dialer.Dial(r.URL.String(), r.Header)
+	ctx := r.Context()
+	conn, resp, err := websocket.Dial(ctx, r.URL.String(), &websocket.DialOptions{
+		HTTPHeader: r.Header,
+	})
 	if err != nil {
 		return nil, err
 	}
+	conn.SetReadLimit(noReadLimit)
 
 	return &client{
-		conn: conn,
-		resp: resp,
+		conn:   conn,
+		reader: &messageReader{conn: conn},
+		resp:   resp,
+		ctx:    ctx,
 	}, nil
 }
 
@@ -35,39 +42,13 @@ func (c *client) Response() *http.Response {
 }
 
 func (c *client) NextReader() (*parser.PacketDecoder, error) {
-	var reader io.Reader
-	for {
-		t, r, err := c.conn.NextReader()
-		if err != nil {
-			return nil, err
-		}
-		switch t {
-		case websocket.TextMessage:
-			fallthrough
-		case websocket.BinaryMessage:
-			reader = r
-			return parser.NewDecoder(reader)
-		}
-	}
+	return c.reader.nextDecoder(c.ctx)
 }
 
 func (c *client) NextWriter(msgType message.MessageType, packetType parser.PacketType) (io.WriteCloser, error) {
-	wsType, newEncoder := websocket.TextMessage, parser.NewStringEncoder
-	if msgType == message.MessageBinary {
-		wsType, newEncoder = websocket.BinaryMessage, parser.NewBinaryEncoder
-	}
-
-	w, err := c.conn.NextWriter(wsType)
-	if err != nil {
-		return nil, err
-	}
-	ret, err := newEncoder(w, packetType)
-	if err != nil {
-		return nil, err
-	}
-	return ret, nil
+	return nextWriter(c.ctx, c.conn, msgType, packetType)
 }
 
 func (c *client) Close() error {
-	return c.conn.Close()
+	return closeConn(c.conn)
 }
