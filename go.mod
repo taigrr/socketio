@@ -5,7 +5,7 @@ go 1.27
 toolchain go1.27.3
 
 require (
-	github.com/gorilla/websocket v1.5.3
+	github.com/coder/websocket v1.8.17
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/smartystreets/goconvey v1.8.1
 )

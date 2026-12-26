@@ -1,6 +1,7 @@
 package websocket
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -14,7 +15,7 @@ import (
 	"github.com/taigrr/socketio/engineio/parser"
 	"github.com/taigrr/socketio/engineio/transport"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
@@ -300,9 +301,9 @@ func TestWebsocket(t *testing.T) {
 
 		{
 			client := c.(*client)
-			t, r, err := client.conn.NextReader()
+			t, r, err := client.conn.Reader(context.Background())
 			So(err, ShouldBeNil)
-			So(t, ShouldEqual, websocket.TextMessage)
+			So(t, ShouldEqual, websocket.MessageText)
 			b, err := io.ReadAll(r)
 			So(err, ShouldBeNil)
 			So(string(b), ShouldEqual, "4日本語")
@@ -348,7 +349,7 @@ func TestWebsocket(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s, _ := NewServer(w, r, f)
 			server := s.(*Server)
-			server.conn.Close()
+			server.conn.CloseNow()
 			sync <- 1
 		}))
 		defer server.Close()
