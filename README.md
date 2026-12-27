@@ -63,12 +63,15 @@ func main() {
 By default the WebSocket transport enforces a same-origin policy: a browser
 connection is only upgraded when its `Origin` matches the request `Host`. This
 guards against Cross-Site WebSocket Hijacking. To intentionally allow
-cross-origin connections, configure the exported upgrader before serving:
+cross-origin connections, configure the exported accept options before serving:
 
 ```go
 import "github.com/taigrr/socketio/engineio/websocket"
 
-websocket.Upgrader.CheckOrigin = func(r *http.Request) bool { return true }
+// allow specific origins
+websocket.AcceptOptions.OriginPatterns = []string{"example.com"}
+// or accept any origin
+websocket.AcceptOptions.InsecureSkipVerify = true
 ```
 
 ## License
